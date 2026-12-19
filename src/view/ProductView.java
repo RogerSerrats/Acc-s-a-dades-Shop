@@ -163,7 +163,7 @@ public class ProductView extends JDialog implements ActionListener{
 							new Amount(Double.parseDouble(textFieldPrice.getText())) ,
 							true,
 							Integer.parseInt(textFieldStock.getText()));
-					shop.addProduct(product);
+					shop.addProduct(product);   // ya hace INSERT en tabla inventory
 					JOptionPane.showMessageDialog(null, "Producto añadido ", "Information",
 							JOptionPane.INFORMATION_MESSAGE);
 					// release current screen
@@ -182,6 +182,7 @@ public class ProductView extends JDialog implements ActionListener{
 					
 				} else {					
 					product.setStock(product.getStock() + Integer.parseInt(textFieldStock.getText()));
+					shop.updateProduct(product);   // <-- NUEVO: UPDATE en tabla inventory
 					JOptionPane.showMessageDialog(null, "Stock actualizado ", "Information",
 							JOptionPane.INFORMATION_MESSAGE);
 					// release current screen
@@ -200,6 +201,8 @@ public class ProductView extends JDialog implements ActionListener{
 					
 				} else {					
 					shop.getInventory().remove(product);
+					shop.deleteProduct(product.getId());   // <-- NUEVO: DELETE en tabla inventory
+					shop.setNumberProducts(shop.getNumberProducts() - 1);   // <-- NUEVO: mantiene el contador
 					JOptionPane.showMessageDialog(null, "Producto eliminado", "Information",
 							JOptionPane.INFORMATION_MESSAGE);
 					// release current screen

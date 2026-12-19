@@ -1,6 +1,8 @@
 	package dao;
 
 import java.sql.Connection;
+import java.sql.Timestamp;
+import model.Amount;
 import java.sql.DriverManager;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
@@ -66,14 +68,118 @@ public class DaoImplJDBC implements Dao {
 	
 	@Override
 	public ArrayList<Product> getInventory() {
-	ArrayList<Product> inventory = new ArrayList<Product>();
-		return inventory;	
+		ArrayList<Product> inventory = new ArrayList<Product>();
+		String query = "select * from inventory";
+
+		try (PreparedStatement ps = connection.prepareStatement(query);
+		     ResultSet rs = ps.executeQuery()) {
+
+			while (rs.next()) {
+				Product product = new Product(
+						rs.getString("name"),
+						new Amount(rs.getDouble("wholesalerPrice")),
+						rs.getBoolean("available"),
+						rs.getInt("stock"));
+				
+				product.setId(rs.getInt("id"));
+				inventory.add(product);
+			}
+		} catch (SQLException e) {
+			e.printStackTrace();
+		}
+		return inventory;
 	}
 
 	@Override
 	public boolean writeInventory(ArrayList<Product> productos) {
-		// TODO Auto-generated method stub
-		return false;
+		String query = "insert into historical_inventory "
+				+ "(id_product, name, wholesalerPrice, available, stock, created_at) "
+				+ "values (?, ?, ?, ?, ?, ?)";
+
+		// Mismo timestamp para todos los productos de una misma exportación
+		Timestamp now = new Timestamp(System.currentTimeMillis());
+
+		try (PreparedStatement ps = connection.prepareStatement(query)) {
+			connection.setAutoCommit(false);
+
+			for (Product product : productos) {
+				ps.setInt(1, product.getId());
+				ps.setString(2, product.getName());
+				ps.setDouble(3, product.getWholesalerPrice().getValue());
+				ps.setBoolean(4, product.isAvailable());
+				ps.setInt(5, product.getStock());
+				ps.setTimestamp(6, now);
+				ps.addBatch();
+			}
+			ps.executeBatch();
+			connection.commit();
+			return true;
+
+		} catch (SQLException e) {
+			e.printStackTrace();
+			try {
+				connection.rollback();
+			} catch (SQLException ex) {
+				ex.printStackTrace();
+			}
+			return false;
+		} finally {
+			try {
+				connection.setAutoCommit(true);
+			} catch (SQLException e) {
+				e.printStackTrace();
+			}
+		}
+	}
+
+	@Override
+	public void addProduct(Product product) {
+		String query = "insert into inventory (name, wholesalerPrice, available, stock) values (?, ?, ?, ?)";
+
+		try (PreparedStatement ps = connection.prepareStatement(query, Statement.RETURN_GENERATED_KEYS)) {
+			ps.setString(1, product.getName());
+			ps.setDouble(2, product.getWholesalerPrice().getValue());
+			ps.setBoolean(3, product.isAvailable());
+			ps.setInt(4, product.getStock());
+			ps.executeUpdate();
+
+			// Recuperar el id autogenerado y asignarlo al producto
+			try (ResultSet rs = ps.getGeneratedKeys()) {
+				if (rs.next()) {
+					product.setId(rs.getInt(1));
+				}
+			}
+		} catch (SQLException e) {
+			e.printStackTrace();
+		}
+	}
+
+	@Override
+	public void updateProduct(Product product) {
+		String query = "update inventory set name = ?, wholesalerPrice = ?, available = ?, stock = ? where id = ?";
+
+		try (PreparedStatement ps = connection.prepareStatement(query)) {
+			ps.setString(1, product.getName());
+			ps.setDouble(2, product.getWholesalerPrice().getValue());
+			ps.setBoolean(3, product.isAvailable());
+			ps.setInt(4, product.getStock());
+			ps.setInt(5, product.getId());
+			ps.executeUpdate();
+		} catch (SQLException e) {
+			e.printStackTrace();
+		}
+	}
+
+	@Override
+	public void deleteProduct(int productId) {
+		String query = "delete from inventory where id = ?";
+
+		try (PreparedStatement ps = connection.prepareStatement(query)) {
+			ps.setInt(1, productId);
+			ps.executeUpdate();
+		} catch (SQLException e) {
+			e.printStackTrace();
+		}
 	}
 
 }

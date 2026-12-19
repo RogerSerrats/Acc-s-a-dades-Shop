@@ -6,10 +6,7 @@ import model.Amount;
 import model.Client;
 import model.Employee;
 
-import java.io.BufferedReader;
 import java.io.File;
-import java.io.FileNotFoundException;
-import java.io.FileReader;
 import java.io.FileWriter;
 import java.io.IOException;
 import java.io.PrintWriter;
@@ -17,8 +14,7 @@ import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.Scanner;
 
-import dao.Dao;
-import dao.DaoImplFile;
+import dao.DaoImplJDBC;
 
 public class Shop {
 	private Amount cash = new Amount(100.00);
@@ -28,13 +24,14 @@ public class Shop {
 //	private Sale[] sales;
 	private ArrayList<Sale> sales;
 	private int numberSales;
-	private Dao dao;
+	private DaoImplJDBC dao;
 	
 	
 	final static double TAX_RATE = 1.04;
 
 	public Shop() {
-		dao = new DaoImplFile();
+		dao = new DaoImplJDBC();
+		dao.connect();
 		inventory = new ArrayList<Product>();
 		sales = new ArrayList<Sale>();
 	}
@@ -171,6 +168,7 @@ public class Shop {
 
 			case 10:
 				System.out.println("Cerrando programa ...");
+				shop.dao.disconnect();
 				exit = true;
 				break;
 			}
@@ -207,20 +205,17 @@ public class Shop {
 	 * load initial inventory to shop
 	 */
 	public void loadInventory() {
-//		addProduct(new Product("Manzana", new Amount(10.00), true, 10));
-//		addProduct(new Product("Pera", new Amount(20.00), true, 20));
-//		addProduct(new Product("Hamburguesa", new Amount(30.00), true, 30));
-//		addProduct(new Product("Fresa", new Amount(5.00), true, 20));
-		// now read from file
+		// now read from database (table inventory)
 		this.readInventory();
 	}
 
 	/**
-	 * read inventory from file
+	 * read inventory from database
 	 */
 	private void readInventory() {
-	inventory = dao.getInventory();
-	this.showInventory();
+		inventory = dao.getInventory();
+		numberProducts = inventory.size();
+		this.showInventory();
 	}
 
 	/**
@@ -265,6 +260,8 @@ public class Shop {
 		if (product != null) {
 			// remove it
 			if (inventory.remove(product)) {
+				deleteProduct(product.getId());   // DELETE en tabla inventory
+				numberProducts--;
 				System.out.println("El producto " + name + " ha sido eliminado");
 
 			} else {
@@ -290,6 +287,7 @@ public class Shop {
 			int stock = scanner.nextInt();
 			// update stock product
 			product.setStock(product.getStock() + stock);
+			updateProduct(product);   // UPDATE en tabla inventory
 			System.out.println("El stock del producto " + name + " ha sido actualizado a " + product.getStock());
 
 		} else {
@@ -487,11 +485,28 @@ public class Shop {
 			System.out.println("No se pueden añadir más productos, se ha alcanzado el máximo de " + inventory.size());
 			return;
 		}
+		dao.addProduct(product);   // INSERT en tabla inventory (asigna el id autogenerado)
 		inventory.add(product);
 		numberProducts++;
 	}
-	
-	
+
+	/**
+	 * update a product in inventory table
+	 * 
+	 * @param product
+	 */
+	public void updateProduct(Product product) {
+		dao.updateProduct(product);
+	}
+
+	/**
+	 * delete a product from inventory table
+	 * 
+	 * @param productId
+	 */
+	public void deleteProduct(int productId) {
+		dao.deleteProduct(productId);
+	}
 
 	/**
 	 * check if inventory is full or not
